@@ -1,0 +1,738 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0, user-scalable=yes">
+    <title>Smart OMR Sheet | Answer Key + Marks Calculator</title>
+    <!-- html2pdf library for PDF generation -->
+    <script src="https://cdnjs.cloudflare.com/ajax/libs/html2pdf.js/0.10.1/html2pdf.bundle.min.js" integrity="sha512-GsLlZN/3F2ErC5ifS5QtgpiJtWd43JWSuIgh7mbzZ8zBps+dvLusV+eNQATqgA/HdeKFVgA5v3S/cIrLF7QnIg==" crossorigin="anonymous" referrerpolicy="no-referrer"></script>
+    <style>
+        * {
+            box-sizing: border-box;
+        }
+
+        body {
+            background: linear-gradient(145deg, #e0eafc 0%, #cfdef3 100%);
+            font-family: 'Segoe UI', Roboto, 'Helvetica Neue', sans-serif;
+            margin: 0;
+            padding: 30px 20px;
+            display: flex;
+            justify-content: center;
+            align-items: center;
+            min-height: 100vh;
+        }
+
+        .omr-app {
+            max-width: 1300px;
+            width: 100%;
+            background: white;
+            border-radius: 48px;
+            box-shadow: 0 25px 45px -12px rgba(0, 0, 0, 0.35);
+            overflow: hidden;
+        }
+
+        /* Header controls */
+        .controls-bar {
+            background: #1e2a3e;
+            padding: 20px 30px;
+            display: flex;
+            flex-wrap: wrap;
+            justify-content: space-between;
+            align-items: center;
+            gap: 18px;
+            border-bottom: 4px solid #ffb347;
+        }
+
+        .qty-control {
+            display: flex;
+            align-items: center;
+            gap: 15px;
+            background: #0f1720;
+            padding: 8px 20px;
+            border-radius: 60px;
+        }
+
+        .qty-control label {
+            font-weight: 700;
+            color: #ffcd94;
+        }
+
+        #questionCount {
+            width: 85px;
+            padding: 10px 12px;
+            font-size: 1.1rem;
+            font-weight: bold;
+            text-align: center;
+            background: #fef9e6;
+            border: none;
+            border-radius: 40px;
+            outline: none;
+        }
+
+        .name-input {
+            background: #0f1720;
+            padding: 5px 20px;
+            border-radius: 60px;
+            display: flex;
+            align-items: center;
+            gap: 12px;
+        }
+
+        .name-input label {
+            color: #ffcd94;
+            font-weight: 600;
+        }
+
+        #candidateName {
+            padding: 8px 15px;
+            border-radius: 40px;
+            border: none;
+            outline: none;
+            font-size: 0.9rem;
+            width: 180px;
+            background: #fef9e6;
+        }
+
+        button {
+            background: #ffb347;
+            border: none;
+            padding: 10px 24px;
+            border-radius: 40px;
+            font-weight: bold;
+            cursor: pointer;
+            transition: 0.15s;
+            color: #1e2a3e;
+        }
+
+        button:hover {
+            background: #ff9f1c;
+            transform: scale(0.97);
+        }
+
+        .download-btn {
+            background: #dc2626;
+            color: white;
+        }
+
+        .download-btn:hover {
+            background: #b91c1c;
+        }
+
+        .calculator-btn {
+            background: #2c7a47;
+            color: white;
+        }
+
+        .calculator-btn:hover {
+            background: #1f5a36;
+        }
+
+        /* OMR sheet */
+        .omr-sheet {
+            background: #fffdf7;
+            padding: 35px 30px 45px 30px;
+        }
+
+        .sheet-header {
+            text-align: center;
+            margin-bottom: 25px;
+            border-bottom: 2px dashed #ccc;
+            padding-bottom: 15px;
+        }
+
+        .sheet-header h1 {
+            margin: 0;
+            font-size: 1.8rem;
+            color: #2c3e4e;
+        }
+
+        .candidate-info {
+            display: flex;
+            justify-content: space-between;
+            margin-top: 15px;
+            padding: 10px 20px;
+            background: #f0f4f8;
+            border-radius: 30px;
+            flex-wrap: wrap;
+            gap: 15px;
+        }
+
+        .info-field {
+            font-size: 0.95rem;
+            color: #2c3e50;
+        }
+
+        .info-field span {
+            font-weight: 700;
+            color: #1e2a3e;
+        }
+
+        .questions-grid {
+            display: flex;
+            flex-direction: column;
+            gap: 1rem;
+        }
+
+        .question-card {
+            background: #ffffff;
+            border-radius: 28px;
+            padding: 12px 20px;
+            box-shadow: 0 3px 10px rgba(0, 0, 0, 0.05);
+            border: 1px solid #e9e2d0;
+            display: flex;
+            flex-wrap: wrap;
+            align-items: center;
+            justify-content: space-between;
+            page-break-inside: avoid;
+        }
+
+        .question-num {
+            font-weight: 800;
+            font-size: 1.1rem;
+            background: #f1ede4;
+            width: 50px;
+            height: 50px;
+            display: inline-flex;
+            align-items: center;
+            justify-content: center;
+            border-radius: 40px;
+            color: #2c3e50;
+            margin-right: 15px;
+        }
+
+        .options-row {
+            display: flex;
+            flex-wrap: wrap;
+            gap: 0.8rem;
+            align-items: center;
+            flex: 2;
+        }
+
+        .option-label {
+            display: inline-flex;
+            align-items: center;
+            gap: 8px;
+            background: #faf8f2;
+            padding: 6px 16px;
+            border-radius: 50px;
+            cursor: pointer;
+            border: 1px solid #ddd0b6;
+            font-weight: 500;
+            transition: all 0.1s;
+        }
+
+        .option-label:hover {
+            background: #e8e0d0;
+        }
+
+        .option-label.selected {
+            background: #2c7a47;
+            border-color: #1e5a37;
+            color: white;
+        }
+
+        .option-label.selected .option-letter {
+            background: white;
+            color: #2c7a47;
+        }
+
+        .option-letter {
+            font-weight: 800;
+            background: #eae2d1;
+            width: 28px;
+            height: 28px;
+            display: inline-flex;
+            align-items: center;
+            justify-content: center;
+            border-radius: 30px;
+        }
+
+        .unanswered-badge {
+            font-size: 0.7rem;
+            color: #b87333;
+            margin-left: 12px;
+            background: #fff0e0;
+            padding: 4px 10px;
+            border-radius: 40px;
+        }
+
+        /* Calculator Modal */
+        .modal {
+            display: none;
+            position: fixed;
+            top: 0;
+            left: 0;
+            width: 100%;
+            height: 100%;
+            background: rgba(0,0,0,0.6);
+            z-index: 1000;
+            justify-content: center;
+            align-items: center;
+        }
+
+        .modal-content {
+            background: white;
+            border-radius: 40px;
+            padding: 30px;
+            max-width: 500px;
+            width: 90%;
+            box-shadow: 0 20px 40px rgba(0,0,0,0.3);
+        }
+
+        .modal-content h3 {
+            margin-top: 0;
+            color: #1e2a3e;
+        }
+
+        .calc-field {
+            margin: 15px 0;
+        }
+
+        .calc-field label {
+            display: block;
+            margin-bottom: 5px;
+            font-weight: 600;
+        }
+
+        .calc-field input, .calc-field select {
+            width: 100%;
+            padding: 10px;
+            border-radius: 30px;
+            border: 1px solid #ccc;
+            font-size: 1rem;
+        }
+
+        .result-area {
+            background: #e0f0e5;
+            padding: 15px;
+            border-radius: 30px;
+            margin-top: 15px;
+            text-align: center;
+            font-weight: bold;
+            font-size: 1.2rem;
+        }
+
+        .modal-buttons {
+            display: flex;
+            gap: 10px;
+            margin-top: 20px;
+        }
+
+        .close-modal {
+            background: #6c757d;
+            color: white;
+        }
+
+        footer {
+            background: #f6f2ea;
+            text-align: center;
+            padding: 12px;
+            font-size: 0.75rem;
+            color: #6b5a42;
+        }
+
+        @media (max-width: 750px) {
+            .question-card { flex-direction: column; align-items: flex-start; gap: 10px; }
+            .options-row { width: 100%; justify-content: center; }
+            .controls-bar { flex-direction: column; align-items: stretch; }
+            .name-input { justify-content: space-between; }
+        }
+
+        @media print {
+            .controls-bar, .download-btn, button, footer, .calculator-btn, .modal { display: none; }
+            .option-label { cursor: default; }
+        }
+    </style>
+</head>
+<body>
+<div class="omr-app">
+    <div class="controls-bar">
+        <div class="qty-control">
+            <label>📝 Questions:</label>
+            <input type="number" id="questionCount" min="1" max="200" value="20" step="1">
+        </div>
+        <div class="name-input">
+            <label>👤 Name (Optional):</label>
+            <input type="text" id="candidateName" placeholder="Enter candidate name">
+        </div>
+        <div>
+            <button id="generateBtn">✨ Generate OMR</button>
+            <button id="downloadBtn" class="download-btn">📄 PDF Download</button>
+            <button id="calcBtn" class="calculator-btn">📊 Calculate Marks</button>
+        </div>
+    </div>
+    <div id="omrSheetContainer" class="omr-sheet">
+        <div style="text-align:center; padding: 50px 0; color:#999;">Set questions & click "Generate OMR"</div>
+    </div>
+    <footer>✅ Click any bubble to mark/unmark. Optional name + auto timestamp. Use calculator to compute marks with optional negative marking.</footer>
+</div>
+
+<!-- Marks Calculator Modal -->
+<div id="calcModal" class="modal">
+    <div class="modal-content">
+        <h3>📊 OMR Marks Calculator</h3>
+        <div class="calc-field">
+            <label>Total Questions:</label>
+            <input type="number" id="totalQsCalc" readonly style="background:#e9ecef;">
+        </div>
+        <div class="calc-field">
+            <label>✅ Number of Correct Answers:</label>
+            <input type="number" id="correctCount" min="0" placeholder="Enter correct answers">
+        </div>
+        <div class="calc-field">
+            <label>❌ Number of Wrong Answers:</label>
+            <input type="number" id="wrongCount" min="0" placeholder="Enter wrong answers">
+        </div>
+        <div class="calc-field">
+            <label>📉 Negative Marking?</label>
+            <select id="negativeType">
+                <option value="none">No negative marking</option>
+                <option value="perWrong">Yes, per wrong answer deduction</option>
+            </select>
+        </div>
+        <div class="calc-field" id="negativeValueDiv" style="display:none;">
+            <label>Minus Marks per Wrong Answer:</label>
+            <input type="number" id="negativeMarks" step="0.25" placeholder="e.g., 0.25 or 0.5" value="0.25">
+        </div>
+        <div class="calc-field">
+            <label>⭐ Marks per Correct Answer:</label>
+            <input type="number" id="marksPerCorrect" step="0.5" value="1" placeholder="e.g., 1 or 2">
+        </div>
+        <div class="result-area" id="calcResult">
+            Total Marks: --
+        </div>
+        <div class="modal-buttons">
+            <button id="computeMarksBtn" style="background:#2c7a47; color:white;">Compute Score</button>
+            <button id="closeModalBtn" class="close-modal">Close</button>
+        </div>
+    </div>
+</div>
+
+<script>
+    // ---------- GLOBAL STATE ----------
+    let currentAnswers = [];        // array of 'A','B','C','D' or null
+    let currentQuestionCount = 20;
+
+    // DOM elements
+    const questionCountInput = document.getElementById('questionCount');
+    const generateBtn = document.getElementById('generateBtn');
+    const downloadBtn = document.getElementById('downloadBtn');
+    const calcBtn = document.getElementById('calcBtn');
+    const container = document.getElementById('omrSheetContainer');
+    const candidateNameInput = document.getElementById('candidateName');
+
+    // Modal elements
+    const modal = document.getElementById('calcModal');
+    const totalQsCalc = document.getElementById('totalQsCalc');
+    const correctCountInput = document.getElementById('correctCount');
+    const wrongCountInput = document.getElementById('wrongCount');
+    const negativeType = document.getElementById('negativeType');
+    const negativeValueDiv = document.getElementById('negativeValueDiv');
+    const negativeMarksInput = document.getElementById('negativeMarks');
+    const marksPerCorrectInput = document.getElementById('marksPerCorrect');
+    const computeBtn = document.getElementById('computeMarksBtn');
+    const closeModalBtn = document.getElementById('closeModalBtn');
+    const calcResultDiv = document.getElementById('calcResult');
+
+    // Helper: initialize empty answers
+    function initAnswersArray(count) {
+        return new Array(count).fill(null);
+    }
+
+    // Get current timestamp
+    function getCurrentTimestamp() {
+        const now = new Date();
+        return now.toLocaleString('en-IN', { day: '2-digit', month: '2-digit', year: 'numeric', hour: '2-digit', minute: '2-digit', second: '2-digit' });
+    }
+
+    // Render OMR with NO duplicate option letters (only one letter inside bubble)
+    function renderOMR() {
+        if (!container) return;
+        const qCount = currentQuestionCount;
+        
+        if (currentAnswers.length !== qCount) {
+            currentAnswers = initAnswersArray(qCount);
+        }
+        
+        const candidateName = candidateNameInput.value.trim();
+        const timestamp = getCurrentTimestamp();
+        
+        let html = `
+            <div class="sheet-header">
+                <h1>📋 CANDIDATE OMR ANSWER SHEET</h1>
+                <div class="candidate-info">
+                    <div class="info-field"><span>👤 Name:</span> ${candidateName || '_____________'}</div>
+                    <div class="info-field"><span>📅 Date & Time:</span> ${timestamp}</div>
+                    <div class="info-field"><span>📝 Total Questions:</span> ${qCount}</div>
+                </div>
+                <p style="font-size:0.8rem; margin-top:12px;">✓ Click any bubble to mark/unmark (optional answering)</p>
+            </div>
+            <div class="questions-grid">
+        `;
+        
+        for (let i = 0; i < qCount; i++) {
+            const qNumber = i + 1;
+            const selectedValue = currentAnswers[i];
+            const options = ['A', 'B', 'C', 'D'];
+            
+            let optionsHtml = '';
+            for (let opt of options) {
+                const isSelected = (selectedValue === opt);
+                const selectedClass = isSelected ? 'selected' : '';
+                // Simplified bubble: only letter inside, no duplicate text outside
+                optionsHtml += `
+                    <label class="option-label ${selectedClass}" data-qidx="${i}" data-opt="${opt}">
+                        <span class="option-letter">${opt}</span>
+                    </label>
+                `;
+            }
+            
+            const unansweredBadge = (selectedValue === null) ? 
+                `<span class="unanswered-badge">⚪ Not answered</span>` : 
+                `<span class="unanswered-badge" style="background:#e0f0e5; color:#2c6e3f;">✔ Answered: ${selectedValue}</span>`;
+            
+            html += `
+                <div class="question-card">
+                    <div class="question-num">Q${qNumber}</div>
+                    <div class="options-row">
+                        ${optionsHtml}
+                    </div>
+                    ${unansweredBadge}
+                </div>
+            `;
+        }
+        
+        html += `</div><div class="note" style="background:#fff7e8; margin-top:20px; padding:10px; border-radius:28px; text-align:center; font-size:0.75rem;">💡 Use "Calculate Marks" to evaluate your answers with custom marking scheme.</div>`;
+        container.innerHTML = html;
+        
+        // Attach click event delegation
+        container.addEventListener('click', handleOptionClick);
+    }
+    
+    function handleOptionClick(event) {
+        let targetLabel = event.target.closest('.option-label');
+        if (!targetLabel) return;
+        
+        const qIdx = parseInt(targetLabel.getAttribute('data-qidx'));
+        const selectedOpt = targetLabel.getAttribute('data-opt');
+        if (isNaN(qIdx)) return;
+        
+        if (currentAnswers[qIdx] === selectedOpt) {
+            currentAnswers[qIdx] = null;
+        } else {
+            currentAnswers[qIdx] = selectedOpt;
+        }
+        renderOMR();  // re-render to update UI and preserve name/timestamp
+    }
+    
+    function detachGlobalClick() {
+        if (container) container.removeEventListener('click', handleOptionClick);
+    }
+    
+    function generateNewSheet() {
+        let newCount = parseInt(questionCountInput.value, 10);
+        if (isNaN(newCount) || newCount < 1) newCount = 1;
+        if (newCount > 300) {
+            alert("Maximum 300 questions.");
+            newCount = 300;
+            questionCountInput.value = 300;
+        }
+        currentQuestionCount = newCount;
+        currentAnswers = initAnswersArray(currentQuestionCount);
+        detachGlobalClick();
+        renderOMR();
+    }
+    
+    // ---------- PDF GENERATION (preserves all marks + name + timestamp) ----------
+    async function downloadAsPDF() {
+        if (!currentQuestionCount || currentQuestionCount === 0) {
+            alert("Generate OMR sheet first.");
+            return;
+        }
+        
+        const originalText = downloadBtn.textContent;
+        downloadBtn.textContent = "⏳ Generating PDF...";
+        downloadBtn.disabled = true;
+        
+        try {
+            const originalSheet = document.getElementById('omrSheetContainer');
+            const cloneSheet = originalSheet.cloneNode(true);
+            
+            // Convert interactive labels to static divs for PDF
+            const labels = cloneSheet.querySelectorAll('.option-label');
+            labels.forEach(label => {
+                const staticDiv = document.createElement('div');
+                staticDiv.className = label.className;
+                staticDiv.innerHTML = label.innerHTML;
+                staticDiv.style.cursor = 'default';
+                label.parentNode.replaceChild(staticDiv, label);
+            });
+            
+            const pdfContainer = document.createElement('div');
+            pdfContainer.style.backgroundColor = 'white';
+            pdfContainer.style.padding = '25px';
+            pdfContainer.style.fontFamily = "'Segoe UI', Roboto, sans-serif";
+            pdfContainer.style.maxWidth = '1100px';
+            pdfContainer.style.margin = '0 auto';
+            
+            // Header with candidate info
+            const nameDisplay = candidateNameInput.value.trim() || "Not provided";
+            const timestampDisplay = getCurrentTimestamp();
+            const headerBlock = document.createElement('div');
+            headerBlock.style.textAlign = 'center';
+            headerBlock.style.marginBottom = '25px';
+            headerBlock.style.borderBottom = '2px solid #ccc';
+            headerBlock.style.paddingBottom = '15px';
+            headerBlock.innerHTML = `
+                <h1 style="margin:0; color:#2c3e4e;">📋 OMR ANSWER SHEET</h1>
+                <p style="margin:8px 0 4px;"><strong>Name:</strong> ${nameDisplay}</p>
+                <p style="margin:4px 0;"><strong>Date & Time:</strong> ${timestampDisplay}</p>
+                <p style="margin:4px 0;"><strong>Total Questions:</strong> ${currentQuestionCount}</p>
+            `;
+            pdfContainer.appendChild(headerBlock);
+            
+            const questionsGridClone = cloneSheet.querySelector('.questions-grid');
+            if (questionsGridClone) pdfContainer.appendChild(questionsGridClone);
+            
+            const pdfFooter = document.createElement('div');
+            pdfFooter.style.marginTop = '25px';
+            pdfFooter.style.paddingTop = '12px';
+            pdfFooter.style.borderTop = '1px solid #ddd';
+            pdfFooter.style.textAlign = 'center';
+            pdfFooter.style.fontSize = '9px';
+            pdfFooter.style.color = '#666';
+            pdfFooter.innerHTML = `Generated by Smart OMR System | All responses recorded. Unanswered questions marked accordingly.`;
+            pdfContainer.appendChild(pdfFooter);
+            
+            document.body.appendChild(pdfContainer);
+            
+            const opt = {
+                margin: [0.5, 0.5, 0.5, 0.5],
+                filename: `OMR_Sheet_${currentQuestionCount}Qs_${Date.now()}.pdf`,
+                image: { type: 'jpeg', quality: 0.98 },
+                html2canvas: { scale: 2, logging: false },
+                jsPDF: { unit: 'in', format: 'a4', orientation: 'portrait' }
+            };
+            
+            await html2pdf().set(opt).from(pdfContainer).save();
+            document.body.removeChild(pdfContainer);
+        } catch (err) {
+            console.error(err);
+            alert("PDF error: " + err.message);
+        } finally {
+            downloadBtn.textContent = originalText;
+            downloadBtn.disabled = false;
+        }
+    }
+    
+    // ---------- MARKS CALCULATOR MODAL ----------
+    function openCalculator() {
+        if (!currentQuestionCount) {
+            alert("Please generate an OMR sheet first.");
+            return;
+        }
+        totalQsCalc.value = currentQuestionCount;
+        correctCountInput.value = '';
+        wrongCountInput.value = '';
+        negativeType.value = 'none';
+        negativeValueDiv.style.display = 'none';
+        negativeMarksInput.value = '0.25';
+        marksPerCorrectInput.value = '1';
+        calcResultDiv.innerHTML = 'Total Marks: --';
+        modal.style.display = 'flex';
+    }
+    
+    function closeModal() {
+        modal.style.display = 'none';
+    }
+    
+    function computeMarks() {
+        const totalQs = parseInt(totalQsCalc.value);
+        let correct = parseInt(correctCountInput.value);
+        let wrong = parseInt(wrongCountInput.value);
+        const marksPerCorrect = parseFloat(marksPerCorrectInput.value);
+        const negativeScheme = negativeType.value;
+        let negativeVal = parseFloat(negativeMarksInput.value);
+        
+        if (isNaN(correct)) correct = 0;
+        if (isNaN(wrong)) wrong = 0;
+        if (isNaN(marksPerCorrect) || marksPerCorrect < 0) {
+            alert("Marks per correct must be a positive number.");
+            return;
+        }
+        if (negativeScheme === 'perWrong' && (isNaN(negativeVal) || negativeVal < 0)) {
+            alert("Please enter valid negative marks.");
+            return;
+        }
+        
+        // Validation: correct + wrong cannot exceed total questions, but some may be unanswered.
+        if (correct + wrong > totalQs) {
+            alert(`Correct + Wrong (${correct+wrong}) cannot exceed total questions (${totalQs}). Unanswered questions are not counted as wrong.`);
+            return;
+        }
+        
+        let totalMarks = correct * marksPerCorrect;
+        let deduction = 0;
+        if (negativeScheme === 'perWrong') {
+            deduction = wrong * negativeVal;
+            totalMarks = totalMarks - deduction;
+        }
+        
+        const unanswered = totalQs - (correct + wrong);
+        calcResultDiv.innerHTML = `
+            <strong>📊 Score Summary</strong><br>
+            ✅ Correct: ${correct} × ${marksPerCorrect} = ${(correct * marksPerCorrect).toFixed(2)}<br>
+            ${negativeScheme === 'perWrong' ? `❌ Wrong: ${wrong} × -${negativeVal} = -${deduction.toFixed(2)}<br>` : ''}
+            📌 Unanswered: ${unanswered}<br>
+            <span style="font-size:1.3rem;">🏆 TOTAL SCORE: ${totalMarks.toFixed(2)}</span>
+        `;
+    }
+    
+    // Negative marking dropdown toggle
+    negativeType.addEventListener('change', function() {
+        if (this.value === 'perWrong') {
+            negativeValueDiv.style.display = 'block';
+        } else {
+            negativeValueDiv.style.display = 'none';
+        }
+    });
+    
+    // Update name display on any change (optional but re-render keeps timestamp consistent)
+    candidateNameInput.addEventListener('input', () => {
+        if (container && currentQuestionCount > 0) {
+            renderOMR();  // refresh to show updated name
+        }
+    });
+    
+    // ---------- EVENT LISTENERS ----------
+    generateBtn.addEventListener('click', () => {
+        generateNewSheet();
+    });
+    
+    downloadBtn.addEventListener('click', () => {
+        if (!currentQuestionCount || currentAnswers.length === 0) {
+            alert("Generate OMR sheet first.");
+            return;
+        }
+        downloadAsPDF();
+    });
+    
+    calcBtn.addEventListener('click', openCalculator);
+    computeBtn.addEventListener('click', computeMarks);
+    closeModalBtn.addEventListener('click', closeModal);
+    window.addEventListener('click', (e) => {
+        if (e.target === modal) closeModal();
+    });
+    
+    // Initialize
+    function initialize() {
+        currentQuestionCount = 20;
+        questionCountInput.value = 20;
+        currentAnswers = initAnswersArray(20);
+        renderOMR();
+    }
+    
+    initialize();
+</script>
+</body>
+</html>
